@@ -49,6 +49,23 @@ footer{background:#321047;color:white;padding:48px 0 18px}.footer-grid{display:g
 .submit[disabled]{opacity:.6;cursor:not-allowed;transform:none}
 .wa-btn{width:100%;background:#25D366;color:#fff;margin-top:10px}
 .wa-btn:hover{background:#1da851;transform:translateY(-3px)}
+/* --- premium polish --- */
+.eyebrow{text-transform:uppercase;letter-spacing:2px;font-size:12px}
+.heading h2{position:relative;display:inline-block}
+.heading h2::after{content:"";display:block;width:56px;height:4px;margin:14px auto 0;border-radius:4px;background:linear-gradient(90deg,var(--purple),var(--orange))}
+.about-copy h2{position:relative;display:inline-block}
+.about-copy h2::after{content:"";display:block;width:56px;height:4px;margin:12px 0 0;border-radius:4px;background:linear-gradient(90deg,var(--purple),var(--orange))}
+.work-card{position:relative;overflow:hidden}
+.work-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--purple),var(--orange));transform:scaleX(0);transform-origin:left;transition:.3s}
+.work-card:hover::before{transform:scaleX(1)}
+.work-card:hover .work-icon{background:var(--purple);color:#fff}
+.highlight-grid{border:1px solid var(--border)}
+.btn.primary{box-shadow:0 10px 24px #e0590f33}
+.btn.primary:hover{box-shadow:0 14px 30px #e0590f44}
+.contact-card,.news-card{transition:.28s}
+.contact-card:hover,.news-card:hover{transform:translateY(-5px);box-shadow:0 20px 50px rgba(57,22,75,.13)}
+.hero::after{content:"";position:absolute;right:-120px;bottom:-120px;width:360px;height:360px;border-radius:50%;background:radial-gradient(circle,#ffffff14,transparent 70%);pointer-events:none}
+.ticket-form:focus-within{box-shadow:0 22px 55px rgba(57,22,75,.15)}
 .works .work-card{cursor:pointer;position:relative}
 .works .work-card::after{content:"🔍";position:absolute;top:12px;right:12px;font-size:14px;opacity:.45;transition:.2s}
 .works .work-card:hover::after{opacity:1;transform:scale(1.2)}
@@ -338,6 +355,35 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwAUQUaXS0sbaliyXR-f
   const L = () => (document.documentElement.lang === 'en' ? 'en' : 'mr');
   const pick = (o) => (o ? (o[L()] || o.en || o.mr || '') : '');
 
+  /* ---- Auto-load photos from a GitHub folder: media/<key>/ ----
+     Drop photos into assets/images/gallery/<key>/ (via GitHub) and they appear
+     here automatically. The FILE NAME becomes the caption (dashes/underscores ->
+     spaces). An optional about.txt in the folder becomes the top description. ---- */
+  const REPO = '25bhavana/ward3_website';
+  const BASE = 'https://25bhavana.github.io/ward3_website/';
+  const folderCache = {};
+  const prettify = (name) => name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  async function listFolder(key) {
+    if (folderCache[key]) return folderCache[key];
+    const res = { imgs: [], desc: '' };
+    try {
+      const r = await fetch('https://api.github.com/repos/' + REPO + '/contents/assets/images/gallery/' + key, { headers: { 'Accept': 'application/vnd.github+json' } });
+      if (r.ok) {
+        const arr = await r.json();
+        if (Array.isArray(arr)) {
+          res.imgs = arr.filter((f) => /\.(jpe?g|png|webp|gif)$/i.test(f.name))
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map((f) => ({ url: BASE + 'assets/images/gallery/' + key + '/' + encodeURIComponent(f.name), cap: prettify(f.name) }));
+          const about = arr.find((f) => /^about\.(txt|md)$/i.test(f.name));
+          if (about) { try { const t = await fetch(BASE + 'assets/images/gallery/' + key + '/' + about.name); if (t.ok) res.desc = (await t.text()).trim(); } catch (e) {} }
+        }
+      }
+    } catch (e) {}
+    folderCache[key] = res;
+    return res;
+  }
+
   // Placeholder image (gradient + label). Replace with a real image URL later.
   const ph = (n) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="520">' +
@@ -379,28 +425,44 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwAUQUaXS0sbaliyXR-f
   const vidText = () => (L() === 'en' ? 'A video will appear here soon.' : 'येथे लवकरच व्हिडिओ दिसेल.');
 
   let lastFocus = null;
-  function openModal(title, m) {
-    m = m || {};
-    titleEl.textContent = title || '';
-    descEl.textContent = pick(m.desc);
-    descEl.style.display = pick(m.desc) ? '' : 'none';
-    const photos = m.photos || [];
-    const caps = m.caps || [];
+  let reqId = 0;
+  const setDesc = (text) => { descEl.textContent = text || ''; descEl.style.display = text ? '' : 'none'; };
+  const videoHtml = (m) => (m.video ? '<iframe class="wm-video" src="https://www.youtube.com/embed/' + m.video + '" title="video" allowfullscreen></iframe>' : '');
+  function renderFallback(m) {
+    setDesc(pick(m.desc));
     let html = '';
     for (let n = 1; n <= 3; n++) {
-      const src = photos[n - 1] || ph(n);
-      const cap = pick(caps[n - 1]);
-      html += '<figure class="wm-fig"><img src="' + src + '" alt="">' + (cap ? '<figcaption class="wm-cap">' + cap + '</figcaption>' : '') + '</figure>';
+      const cap = pick((m.caps || [])[n - 1]);
+      html += '<figure class="wm-fig"><img src="' + ph(n) + '" alt="">' + (cap ? '<figcaption class="wm-cap">' + cap + '</figcaption>' : '') + '</figure>';
     }
-    html += m.video
-      ? '<iframe class="wm-video" src="https://www.youtube.com/embed/' + m.video + '" title="video" allowfullscreen></iframe>'
-      : '<div class="wm-vplaceholder">🎬 ' + vidText() + '</div>';
+    html += videoHtml(m);
     grid.innerHTML = html;
     noteEl.textContent = noteText();
+    noteEl.style.display = '';
+  }
+  function renderPhotos(res, m) {
+    setDesc(res.desc || pick(m.desc));
+    let html = res.imgs.map((im) => '<figure class="wm-fig"><img src="' + im.url + '" alt="" loading="lazy">' + (im.cap ? '<figcaption class="wm-cap">' + esc(im.cap) + '</figcaption>' : '') + '</figure>').join('');
+    html += videoHtml(m);
+    grid.innerHTML = html;
+    noteEl.textContent = '';
+    noteEl.style.display = 'none';
+  }
+  function openModal(title, m, key) {
+    m = m || {};
+    const myReq = ++reqId;
     lastFocus = document.activeElement;
+    titleEl.textContent = title || '';
+    renderFallback(m);
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
     closeBtn.focus();
+    if (key) {
+      listFolder(key).then((res) => {
+        if (myReq !== reqId || modal.hidden) return;
+        if (res.imgs && res.imgs.length) renderPhotos(res, m);
+      });
+    }
   }
   function close() {
     modal.hidden = true;
@@ -408,17 +470,20 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwAUQUaXS0sbaliyXR-f
     document.body.style.overflow = '';
     if (lastFocus) lastFocus.focus();
   }
-  function wire(nodes, data) {
+  function wire(nodes, data, keys) {
     nodes.forEach((node, i) => {
       node.setAttribute('role', 'button');
       node.setAttribute('tabindex', '0');
       const titleOf = () => { const h = node.querySelector('h3, span[data-en]'); return h ? h.textContent : ''; };
-      node.addEventListener('click', () => openModal(titleOf(), data[i]));
-      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openModal(titleOf(), data[i]); } });
+      const go = () => openModal(titleOf(), data[i], keys[i]);
+      node.addEventListener('click', go);
+      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
     });
   }
-  wire(Array.from(document.querySelectorAll('#works .work-card')), WORK_MEDIA);
-  wire(Array.from(document.querySelectorAll('#about .point-item')), ABOUT_MEDIA);
+  const WORK_KEYS = ['roads', 'water', 'women', 'grievance', 'events', 'environment', 'needy'];
+  const ABOUT_KEYS = ['transparent', 'empowerment', 'participation', 'development'];
+  wire(Array.from(document.querySelectorAll('#works .work-card')), WORK_MEDIA, WORK_KEYS);
+  wire(Array.from(document.querySelectorAll('#about .point-item')), ABOUT_MEDIA, ABOUT_KEYS);
   closeBtn.addEventListener('click', close);
   modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) close(); });
