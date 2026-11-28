@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://25bhavana.github.io/ward3_website/sitemap.xml
