@@ -127,7 +127,7 @@ footer{background:#321047;color:white;padding:48px 0 18px}.footer-grid{display:g
 <article class="work-card reveal"><div class="work-icon">❤️</div><h3 data-en="Support for Poor &amp; Needy Citizens" data-mr="गरीब व गरजू नागरिकांना मदत">गरीब व गरजू नागरिकांना मदत</h3><p data-en="Support through social commitment." data-mr="सामाजिक बांधिलकीतून मदत.">सामाजिक बांधिलकीतून मदत.</p></article>
 </div></div></section>
 <section class="section" id="news"><div class="container"><div class="heading reveal"><span class="eyebrow" data-en="LATEST UPDATES" data-mr="ताज्या घडामोडी">ताज्या घडामोडी</span><h2 data-en="News &amp; Updates" data-mr="बातम्या आणि अपडेट्स">बातम्या आणि अपडेट्स</h2><p data-en="Updates about development work, press conferences, statements, initiatives and public outreach will be published here." data-mr="विकासकामे, पत्रकार परिषद, निवेदने, उपक्रम आणि जनसंपर्क कार्यक्रमांची माहिती येथे प्रसिद्ध केली जाईल.">विकासकामे, पत्रकार परिषद, निवेदने, उपक्रम आणि जनसंपर्क कार्यक्रमांची माहिती येथे प्रसिद्ध केली जाईल.</p></div>
-<div class="news-grid"><article class="news-card reveal"><span class="tag" data-en="Development" data-mr="विकासकामे">विकासकामे</span><h3 data-en="Development Work &amp; Citizen Issues" data-mr="विकासकामे आणि नागरिकांच्या समस्या">विकासकामे आणि नागरिकांच्या समस्या</h3><p data-en="Updates about community development projects, citizen concerns and follow-up actions will be published here." data-mr="प्रभागातील विविध विकासकामे, नागरिकांच्या समस्या आणि त्यासंदर्भातील पाठपुराव्याची माहिती येथे प्रसिद्ध केली जाईल.">प्रभागातील विविध विकासकामे, नागरिकांच्या समस्या आणि त्यासंदर्भातील पाठपुराव्याची माहिती येथे प्रसिद्ध केली जाईल.</p></article>
+<div class="news-grid" id="newsGrid"><article class="news-card reveal"><span class="tag" data-en="Development" data-mr="विकासकामे">विकासकामे</span><h3 data-en="Development Work &amp; Citizen Issues" data-mr="विकासकामे आणि नागरिकांच्या समस्या">विकासकामे आणि नागरिकांच्या समस्या</h3><p data-en="Updates about community development projects, citizen concerns and follow-up actions will be published here." data-mr="प्रभागातील विविध विकासकामे, नागरिकांच्या समस्या आणि त्यासंदर्भातील पाठपुराव्याची माहिती येथे प्रसिद्ध केली जाईल.">प्रभागातील विविध विकासकामे, नागरिकांच्या समस्या आणि त्यासंदर्भातील पाठपुराव्याची माहिती येथे प्रसिद्ध केली जाईल.</p></article>
 <article class="news-card reveal"><span class="tag" data-en="Public Outreach" data-mr="जनसंपर्क">जनसंपर्क</span><h3 data-en="Initiatives, Meetings &amp; Public Outreach" data-mr="उपक्रम, बैठका आणि जनसंपर्क">उपक्रम, बैठका आणि जनसंपर्क</h3><p data-en="Information about initiatives, official meetings, press conferences and public outreach programmes will be available here." data-mr="विविध उपक्रम, शासकीय बैठका, पत्रकार परिषद आणि जनसंपर्क कार्यक्रमांची माहिती येथे उपलब्ध होईल.">विविध उपक्रम, शासकीय बैठका, पत्रकार परिषद आणि जनसंपर्क कार्यक्रमांची माहिती येथे उपलब्ध होईल.</p></article></div></div></section>
 <section class="section gallery" id="gallery"><div class="container"><div class="heading reveal"><span class="eyebrow" data-en="MOMENTS" data-mr="क्षणचित्रे">क्षणचित्रे</span><h2 data-en="Photo Gallery" data-mr="फोटो गॅलरी">फोटो गॅलरी</h2><p data-en="Photographs of development projects, citizen interactions and social initiatives." data-mr="विकासकामे, नागरिक भेटी आणि सामाजिक उपक्रमांची छायाचित्रे.">विकासकामे, नागरिक भेटी आणि सामाजिक उपक्रमांची छायाचित्रे.</p></div>
 <div class="gallery-grid">
@@ -487,6 +487,35 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwAUQUaXS0sbaliyXR-f
   closeBtn.addEventListener('click', close);
   modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) close(); });
+})();
+</script>
+<script>
+/* News section: auto-loads from news.json (posted via the Telegram news channel).
+   If news.json is missing/empty, the static cards above stay as a fallback. */
+(() => {
+  const grid = document.getElementById('newsGrid');
+  if (!grid) return;
+  const BASE = 'https://25bhavana.github.io/ward3_website/';
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  fetch(BASE + 'news.json', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((items) => {
+      if (!Array.isArray(items) || !items.length) return;
+      grid.innerHTML = items.map((it) => {
+        const d = it.date ? new Date(it.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+        const img = it.img ? '<img src="' + BASE + esc(it.img) + '" alt="" style="width:100%;height:190px;object-fit:cover;border-radius:10px;margin-bottom:14px" loading="lazy">' : '';
+        const txt = (it.text || '').trim();
+        const nl = txt.indexOf('\n');
+        const title = (nl > -1 ? txt.slice(0, nl) : txt).trim();
+        const body = nl > -1 ? txt.slice(nl + 1).trim() : '';
+        return '<article class="news-card">' + img +
+          (d ? '<span class="tag">' + esc(d) + '</span>' : '') +
+          (title ? '<h3>' + esc(title) + '</h3>' : '') +
+          (body ? '<p>' + esc(body).replace(/\n/g, '<br>') + '</p>' : '') +
+          '</article>';
+      }).join('');
+    })
+    .catch(() => {});
 })();
 </script>
 </body>
